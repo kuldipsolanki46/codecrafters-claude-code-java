@@ -13,6 +13,7 @@ public class AgentLoop {
     private final OpenAIClient client;
     ReadFileTool readFileTool = new ReadFileTool();
     WriteFileTool writeFileTool = new WriteFileTool();
+    BashTool bashTool = new BashTool();
 
     public AgentLoop(OpenAIClient client) {
         this.client = client;
@@ -32,6 +33,7 @@ public class AgentLoop {
                     .model("anthropic/claude-haiku-4.5")
                     .addTool(readFileTool.readTool)
                     .addTool(writeFileTool.writeTool)
+                    .addTool(bashTool.bashTool)
                     .messages(messages) // Add all messages at once!
                     .build();
 
@@ -67,9 +69,9 @@ public class AgentLoop {
 
                 try {
 
-                    // =========================
-                    // READ TOOL
-                    // =========================
+                    // =====================
+                    // READ
+                    // =====================
                     if ("Read".equals(name)) {
 
                         String filePath = args.get("file_path").asText();
@@ -83,25 +85,46 @@ public class AgentLoop {
                         ));
                     }
 
-                    // =========================
-                    // WRITE TOOL
-                    // =========================
+                    // =====================
+                    // WRITE
+                    // =====================
                     else if ("Write".equals(name)) {
 
                         String filePath = args.get("file_path").asText();
                         String content = args.get("content").asText();
 
-                        // create parent dirs if needed (important in tests)
                         Path path = Path.of(filePath);
                         Files.createDirectories(path.getParent());
-
-                        // write file (overwrite if exists)
                         Files.writeString(path, content);
 
                         messages.add(ChatCompletionMessageParam.ofTool(
                                 ChatCompletionToolMessageParam.builder()
                                         .toolCallId(toolCall.id())
                                         .content("written")
+                                        .build()
+                        ));
+                    }
+
+                    // =====================
+                    // BASH
+                    // =====================
+                    else if ("Bash".equals(name)) {
+
+                        String command = args.get("command").asText();
+
+                        Process process = new ProcessBuilder()
+                                .command("bash", "-c", command)
+                                .redirectErrorStream(true)
+                                .start();
+
+                        String output = new String(process.getInputStream().readAllBytes());
+
+                        process.waitFor();
+
+                        messages.add(ChatCompletionMessageParam.ofTool(
+                                ChatCompletionToolMessageParam.builder()
+                                        .toolCallId(toolCall.id())
+                                        .content(output)
                                         .build()
                         ));
                     }
