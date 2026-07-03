@@ -12,6 +12,7 @@ public class AgentLoop {
 
     private final OpenAIClient client;
     ReadFileTool readFileTool = new ReadFileTool();
+    WriteFileTool writeFileTool = new WriteFileTool();
 
     public AgentLoop(OpenAIClient client) {
         this.client = client;
@@ -30,6 +31,7 @@ public class AgentLoop {
             ChatCompletionCreateParams request = ChatCompletionCreateParams.builder()
                     .model("anthropic/claude-haiku-4.5")
                     .addTool(readFileTool.readTool)
+                    .addTool(writeFileTool.writeTool)
                     .messages(messages) // Add all messages at once!
                     .build();
 
@@ -58,20 +60,51 @@ public class AgentLoop {
 
             // 4. Process each tool call and append the results as TOOL messages
             for (var toolCall : message.toolCalls().get()) {
+
+                String name = toolCall.function().name();
                 String argsJson = toolCall.function().arguments();
                 JsonNode args = mapper.readTree(argsJson);
-                String filePath = args.get("file_path").asText();
 
                 try {
-                    String content = Files.readString(Path.of(filePath));
 
-                    // Add the tool result, making sure to link the toolCall.id()
-                    messages.add(ChatCompletionMessageParam.ofTool(
-                            ChatCompletionToolMessageParam.builder()
-                                    .toolCallId(toolCall.id())
-                                    .content(content)
-                                    .build()
-                    ));
+                    // =========================
+                    // READ TOOL
+                    // =========================
+                    if ("Read".equals(name)) {
+
+                        String filePath = args.get("file_path").asText();
+                        String content = Files.readString(Path.of(filePath));
+
+                        messages.add(ChatCompletionMessageParam.ofTool(
+                                ChatCompletionToolMessageParam.builder()
+                                        .toolCallId(toolCall.id())
+                                        .content(content)
+                                        .build()
+                        ));
+                    }
+
+                    // =========================
+                    // WRITE TOOL
+                    // =========================
+                    else if ("Write".equals(name)) {
+
+                        String filePath = args.get("file_path").asText();
+                        String content = args.get("content").asText();
+
+                        // create parent dirs if needed (important in tests)
+                        Path path = Path.of(filePath);
+                        Files.createDirectories(path.getParent());
+
+                        // write file (overwrite if exists)
+                        Files.writeString(path, content);
+
+                        messages.add(ChatCompletionMessageParam.ofTool(
+                                ChatCompletionToolMessageParam.builder()
+                                        .toolCallId(toolCall.id())
+                                        .content("written")
+                                        .build()
+                        ));
+                    }
 
                 } catch (Exception e) {
                     throw new RuntimeException(e);
