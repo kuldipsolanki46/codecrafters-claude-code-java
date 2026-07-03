@@ -3,6 +3,7 @@ import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 
+
 public class Main {
     public static void main(String[] args) {
         if (args.length < 2 || !"-p".equals(args[0])) {
@@ -27,11 +28,17 @@ public class Main {
                 .baseUrl(baseUrl)
                 .build();
 
-        ChatCompletion response = client.chat().completions().create(
-                ChatCompletionCreateParams.builder()
-                        .model("anthropic/claude-haiku-4.5")
-                        .addUserMessage(prompt)
-                        .build());
+
+        ReadFileTool readFileTool = new ReadFileTool();
+        ChatCompletion response =
+                client.chat()
+                        .completions()
+                        .create(
+                                ChatCompletionCreateParams.builder()
+                                        .model("anthropic/claude-haiku-4.5")
+                                        .addTool(readFileTool.readTool)
+                                        .addUserMessage(prompt)
+                                        .build());
 
         if (response.choices().isEmpty()) {
             throw new RuntimeException("no choices in response");
