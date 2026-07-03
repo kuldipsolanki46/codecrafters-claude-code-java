@@ -12,6 +12,7 @@ import java.util.*;
 public class AgentLoop {
 
     private final OpenAIClient client;
+    ReadFileTool readFileTool = new ReadFileTool();
 
     public AgentLoop(OpenAIClient client) {
         this.client = client;
@@ -66,8 +67,7 @@ public class AgentLoop {
                 try {
                     String content = Files.readString(Path.of(filePath));
                     messages.add(Map.of(
-                            "role", "tool",
-                            "tool_call_id", toolCall.id(),
+                            "role", "user",
                             "content", content
                     ));
                 } catch (Exception e) {
