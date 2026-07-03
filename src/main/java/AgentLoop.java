@@ -30,7 +30,8 @@ public class AgentLoop {
         while (true) {
 
             ChatCompletionCreateParams.Builder builder =   ChatCompletionCreateParams.builder()
-                                                            .model("anthropic/claude-haiku-4.5");
+                                                            .model("anthropic/claude-haiku-4.5")
+                                                            .addTool(readFileTool.readTool);
 
             for (var msg : messages) {
                 if ("user".equals(msg.get("role"))) {
