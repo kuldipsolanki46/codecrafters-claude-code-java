@@ -49,6 +49,38 @@ public class Main {
         System.err.println("Logs from your program will appear here!");
 
         // TODO: Uncomment the line below to pass the first stage
-        System.out.print(response.choices().get(0).message().content().orElse(""));
+        var message = response.choices().get(0).message();
+
+        // CASE 1: TOOL CALL EXISTS
+        if (message.toolCalls().isPresent() && !message.toolCalls().get().isEmpty()) {
+
+            var toolCall = message.toolCalls().get().get(0);
+
+            String argsJson = toolCall.function().arguments();
+
+            try {
+                com.fasterxml.jackson.databind.ObjectMapper mapper =
+                        new com.fasterxml.jackson.databind.ObjectMapper();
+
+                com.fasterxml.jackson.databind.JsonNode toolArgs  =
+                        mapper.readTree(argsJson);
+
+                String filePath = toolArgs.get("file_path").asText();
+
+                String content = java.nio.file.Files.readString(
+                        java.nio.file.Path.of(filePath)
+                );
+
+                System.out.print(content);
+
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+
+        }
+        // CASE 2: NORMAL RESPONSE
+        else {
+            System.out.print(message.content().orElse(""));
+        }
     }
 }
